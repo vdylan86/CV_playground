@@ -8,14 +8,9 @@ from pathlib import Path
 
 import cv2
 
-from .config import TrackerConfig
-from .detector import HandDetector
+from .effects import DoctorStrangePortalEffect, EarthGlobeEffect
 from .gestures import PortalGestureTracker, TwoHandSpinTracker
-from .globe import EarthGlobeEffect
-from .portal import DoctorStrangePortalEffect
-from .renderer import HandRenderer
-
-WINDOW_TITLE = "Hand & Finger Tracker"
+from .vision import HandDetector, HandRenderer, TrackerConfig
 
 
 class CameraOpenError(RuntimeError):
@@ -23,28 +18,20 @@ class CameraOpenError(RuntimeError):
 
 
 def open_camera(preferred_index: int, width: int, height: int) -> tuple[cv2.VideoCapture, int]:
-    """Open the preferred webcam, or scan indices 0..3 as fallback if 0 fails."""
-    candidates = [preferred_index]
-    if preferred_index == 0:
-        candidates.extend([1, 2, 3])
-
-    for index in candidates:
-        cap = cv2.VideoCapture(index)
+    """Open preferred webcam, scanning indices 0..3 as fallback if 0 fails."""
+    candidates = [preferred_index, 1, 2, 3] if preferred_index == 0 else [preferred_index]
+    for idx in candidates:
+        cap = cv2.VideoCapture(idx)
         if cap.isOpened():
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-            return cap, index
+            return cap, idx
         cap.release()
-
-    raise CameraOpenError(
-        f"Could not open webcam (tried indices {candidates}). "
-        "Check that your camera is connected, not in use by another app, "
-        "and allowed in Windows privacy settings."
-    )
+    raise CameraOpenError(f"Could not open webcam (tried indices {candidates}).")
 
 
 class HandTrackerApp:
-    """Coordinates webcam capture, hand detection, rendering, and keybinds."""
+    """Coordinates webcam capture, hand tracking, gestures, and visual effects."""
 
     def __init__(self, config: TrackerConfig) -> None:
         self.config = config
@@ -52,57 +39,31 @@ class HandTrackerApp:
         self.show_landmark_ids = config.show_landmark_ids
 
     def run(self) -> None:
-        """Start the live webcam hand tracking window."""
-        cap, active_index = open_camera(
-            self.config.camera_index,
-            self.config.width,
-            self.config.height,
-        )
-        print(f"Webcam opened on camera index {active_index}.")
-
-        detector = HandDetector(self.config)
-        renderer = HandRenderer(self.config)
-        globe = EarthGlobeEffect(
-            radius=self.config.globe_radius,
-            visible=self.config.show_globe,
-        )
-        spin_tracker = TwoHandSpinTracker()
-        portal = DoctorStrangePortalEffect(duration=5.0)
+        cap, active_idx = open_camera(self.config.camera_index, self.config.width, self.config.height)
+        print(f"Webcam opened on camera index {active_idx}.")
+        detector, renderer = HandDetector(self.config), HandRenderer(self.config)
+        globe = EarthGlobeEffect(radius=self.config.globe_radius, visible=self.config.show_globe)
+        spin_tracker, portal = TwoHandSpinTracker(), DoctorStrangePortalEffect(duration=5.0)
         portal_tracker = PortalGestureTracker(required_seconds=1.0)
-
-        prev_time = time.perf_counter()
-        smoothed_fps = 0.0
-        start_time = prev_time
+        prev_time = start_time = time.perf_counter()
+        fps = 0.0
 
         try:
             while True:
                 ok, frame = cap.read()
                 if not ok:
-                    print("Warning: failed to read frame from webcam.")
                     break
-
                 if self.mirror:
                     frame = cv2.flip(frame, 1)
 
                 now = time.perf_counter()
                 dt = max(now - prev_time, 1e-6)
-                instant_fps = 1.0 / dt
-                smoothed_fps = (
-                    instant_fps
-                    if smoothed_fps == 0.0
-                    else (0.85 * smoothed_fps + 0.15 * instant_fps)
-                )
+                fps = (1.0 / dt) if fps == 0.0 else (0.85 * fps + 0.15 / dt)
                 prev_time = now
 
-                timestamp_ms = int((now - start_time) * 1000)
-                hands = detector.process(
-                    frame,
-                    timestamp_ms=timestamp_ms,
-                    mirrored=self.mirror,
-                )
-
-                pinch_point, (vx, vy) = spin_tracker.update(hands, dt=dt)
-                if pinch_point is not None:
+                hands = detector.process(frame, timestamp_ms=int((now - start_time) * 1000), mirrored=self.mirror)
+                pinch_pt, (vx, vy) = spin_tracker.update(hands, dt=dt)
+                if pinch_pt is not None:
                     globe.apply_finger_velocity(vx, vy, dt)
                 globe.update(dt)
 
@@ -113,21 +74,14 @@ class HandTrackerApp:
                 globe.render(frame)
                 portal.render(frame)
                 annotated = renderer.draw(
-                    frame,
-                    hands,
-                    fps=smoothed_fps,
-                    show_landmark_ids=self.show_landmark_ids,
-                    mirror=self.mirror,
-                    globe_visible=globe.visible,
-                    pinch_point=pinch_point,
-                    portal_seconds=(
-                        portal_tracker.elapsed_seconds if portal_tracker.is_tracking else None
-                    ),
+                    frame, hands, fps=fps, show_landmark_ids=self.show_landmark_ids, mirror=self.mirror,
+                    globe_visible=globe.visible, pinch_point=pinch_pt,
+                    portal_seconds=portal_tracker.elapsed_seconds if portal_tracker.is_tracking else None,
                 )
-                cv2.imshow(WINDOW_TITLE, annotated)
+                cv2.imshow("Hand & Finger Tracker", annotated)
 
                 key = cv2.waitKey(1) & 0xFF
-                if key in (ord("q"), 27):  # 'q' or Esc
+                if key in (ord("q"), 27):
                     break
                 elif key == ord("m"):
                     self.mirror = not self.mirror
@@ -136,17 +90,12 @@ class HandTrackerApp:
                 elif key == ord("g"):
                     globe.toggle()
                 elif key == ord("s"):
-                    saved_path = self._save_snapshot(annotated)
-                    print(f"Saved snapshot: {saved_path}")
+                    out = Path(self.config.snapshots_dir)
+                    out.mkdir(parents=True, exist_ok=True)
+                    p = out / f"hand_snapshot_{datetime.now():%Y%m%d_%H%M%S_%f}.png"
+                    cv2.imwrite(str(p), annotated)
+                    print(f"Saved snapshot: {p}")
         finally:
             cap.release()
             detector.close()
             cv2.destroyAllWindows()
-
-    def _save_snapshot(self, frame) -> Path:
-        out_dir = Path(self.config.snapshots_dir)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        out_path = out_dir / f"hand_snapshot_{stamp}.png"
-        cv2.imwrite(str(out_path), frame)
-        return out_path
