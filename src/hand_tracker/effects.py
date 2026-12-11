@@ -9,8 +9,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-DEFAULT_TEXTURE_PATH = Path("assets") / "earth_texture.jpg"
-DEFAULT_PORTAL_IMAGES_DIR = Path("assets") / "portal_images"
+from .vision import resource_path
+
+DEFAULT_TEXTURE_PATH = resource_path("assets/earth_texture.jpg")
+DEFAULT_PORTAL_IMAGES_DIR = resource_path("assets/portal_images")
 
 
 def _load_earth_texture(texture_path: Path) -> np.ndarray:

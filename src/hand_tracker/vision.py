@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import sys
 from typing import Iterable
 from urllib.request import urlretrieve
 
@@ -13,7 +14,15 @@ import numpy as np
 from mediapipe.tasks.python import vision
 
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
-DEFAULT_MODEL_PATH = Path("models") / "hand_landmarker.task"
+
+
+def resource_path(relative_path: str | Path) -> Path:
+    """Resolve asset paths for both source runs and PyInstaller bundles."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    return base / relative_path
+
+
+DEFAULT_MODEL_PATH = resource_path("models/hand_landmarker.task")
 HAND_CONNECTIONS = (
     (0, 1), (0, 5), (0, 17), (5, 9), (9, 13), (13, 17),
     (1, 2), (2, 3), (3, 4), (5, 6), (6, 7), (7, 8),

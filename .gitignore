@@ -2,3 +2,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 snapshots/
+build/
+dist/
+.env
+*.mp4
+*.mov

@@ -2,8 +2,15 @@
 
 A real-time Python desktop computer vision application using **OpenCV** and **MediaPipe HandLandmarker** to track up to 2 hands and all 21 landmarks per hand from your webcam.
 
+## Download & Run (No Python or Coding Needed)
+
+1. Go to this repository's **[Releases](../../releases)** page on GitHub.
+2. Download **`CV_Playground-Windows.zip`** from the latest release and extract it to a folder.
+3. Double-click **`CV_Playground.exe`**.
+   - *If Windows SmartScreen shows a warning ("Windows protected your PC"), click **More info** → **Run anyway**.*
+
 ## Features
-- **Real-time 21-point hand & finger skeleton** color-coded per finger (Palm, Thumb, Index, Middle, Ring, Pinky)
+- **Minimalist green 21-point hand & finger skeleton** tracked in real time
 - **Two-hand tracking** with `Left` / `Right` handedness labels and confidence scores
 - **1280×720 (HD)** default capture resolution, mirrored selfie-view by default
 - **Auto camera fallback** (tries camera `0`, then scans `1`–`3` if `0` is unavailable)

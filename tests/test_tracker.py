@@ -15,7 +15,7 @@ from hand_tracker import (
     DoctorStrangePortalEffect, EarthGlobeEffect, HandData, HandDetector,
     HandLandmark, HandRenderer, PortalGestureTracker, PortalImageDeck,
     TrackerConfig, TwoHandSpinTracker, is_pinching, is_portal_anchor_pose,
-    is_two_finger_spin_pose,
+    is_two_finger_spin_pose, resource_path,
 )
 
 
@@ -166,3 +166,9 @@ def test_portal_deck_no_repeat_and_five_second_close() -> None:
     assert portal.active and np.any(portal.render(blank.copy()) > 0)
     portal.update(dt=3.6)
     assert not portal.active and not np.any(portal.render(blank.copy()) > 0)
+
+
+def test_resource_path_resolves_source_and_meipass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert resource_path("models/hand_landmarker.task").exists()
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert resource_path("assets/earth_texture.jpg") == tmp_path / "assets/earth_texture.jpg"
