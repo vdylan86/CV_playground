@@ -2,7 +2,7 @@
 
 A real-time Python desktop computer vision application using **OpenCV** and **MediaPipe HandLandmarker** to track up to 2 hands and all 21 landmarks per hand from your webcam.
 
-## Download & Run (No Python or Coding Needed)
+## Download & Run 
 
 1. Go to this repository's **[Releases](../../releases)** page on GitHub.
 2. Download **`CV_Playground-Windows.zip`** from the latest release and extract it to a folder.
